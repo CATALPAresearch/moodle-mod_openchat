@@ -13,9 +13,13 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
-// curl -X POST http://localhost/moodle413/mod/openchat/llm_stream.php -d \
-// AAAa "model=phi3:latest" -d "prompt=Hello world"  -d "hostname=http://localhost:11434/api/generate"  .
+/*
+curl -X POST http://localhost/moodle455/mod/openchat/llm_stream.php -d \
+"model=llama3:latest" -d "prompt=Hello world"  -d "hostname=http://localhost:11434/api/generate" 
 
+
+Test call: http://localhost/moodle455/mod/openchat/llm_stream.php?model=llama3:latest&prompt=was%20ist%20rot?&hostname=http://localhost:11434/
+*/
 /**
  *
  * @package    mod_openchat
@@ -32,20 +36,11 @@ header('Content-Type: text/event-stream');
 header('Cache-Control: no-cache');
 header('Connection: keep-alive');
 
-//require('config.php');
-//require_once($CFG->libdir.'/formslib.php');
-//require_once($CFG->libdir.'/adminlib.php');
+require('../../config.php');
 
-/*
-$model = required_param('model', 'phi3:latest', PARAM_TEXT);
-$prompt = required_param('prompt', "Why didn't you send a prompt?", PARAM_TEXT);
+$model = required_param('model', PARAM_TEXT);
+$prompt = required_param('prompt', PARAM_TEXT); 
 $hostname = optional_param('hostname', 'http://localhost:11434/', PARAM_URL);
-*/
-
-$model = 'phi3:latest';
-$prompt = "Why didn't you send a prompt?";
-$hostname = 'http://localhost:11434/';
-
 
 $apikey = "";
 
