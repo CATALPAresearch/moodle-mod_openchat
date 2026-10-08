@@ -62,5 +62,18 @@ class restore_openchat_activity_structure_step extends restore_activity_structur
     protected function after_execute() {
         // Add openchat related files, no need to match by itemname (just internally handled context).
         $this->add_related_files('mod_openchat', 'intro', null);
+        $this->add_related_files('mod_openchat', 'attachment', 'openchat');
+
+        // The document index refers to file ids, which are new after a restore.
+        if (get_config('mod_openchat', 'enable_rag')) {
+            $context = context_module::instance($this->task->get_moduleid());
+            foreach (\mod_openchat\local\rag_index::get_files($context, $this->task->get_activityid()) as $file) {
+                try {
+                    \mod_openchat\local\rag_index::add($file, $this->get_courseid());
+                } catch (moodle_exception $e) {
+                    $this->log('openchat: could not index ' . $file->get_filename() . ': ' . $e->getMessage(), backup::LOG_WARNING);
+                }
+            }
+        }
     }
 }

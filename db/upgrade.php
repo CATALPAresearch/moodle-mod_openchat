@@ -26,25 +26,65 @@
  * Upgrade code for mod_openchat.
  *
  * @param int $oldversion the version we are upgrading from.
+ * @return bool
  */
-function xmldb_openchat_upgrade($oldversion = 0) {
-    global $CFG, $DB;
+function xmldb_openchat_upgrade($oldversion) {
+    global $DB;
     $dbman = $DB->get_manager();
-    $time = time();
 
-    // See https://wimski.org/api/3.8/de/dd9/classdatabase__manager.html  .
+    if ($oldversion < 2026100800) {
+        $table = new xmldb_table('openchat');
 
-    $table = new xmldb_table('openchat');
-    if ($dbman->table_exists($table)) {
-        $time = time();
-        $field = new xmldb_field('chatmodus', XMLDB_TYPE_TEXT, '25', null, null, null, 'llm-chat');
-        if (!$dbman->field_exists($table, $field)) {
-            $dbman->add_field($table, $field);
+        // Fields that were added to install.xml without a matching upgrade step.
+        $fields = [
+            new xmldb_field('intro', XMLDB_TYPE_TEXT, null, null, null, null, null, 'name'),
+            new xmldb_field('introformat', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0', 'intro'),
+            new xmldb_field('chatmodus', XMLDB_TYPE_TEXT, null, null, null, null, null, 'model'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
         }
-        $field = new xmldb_field('intro', XMLDB_TYPE_TEXT, null, null, null, null, '');
-        if (!$dbman->field_exists($table, $field)) {
-            $dbman->add_field($table, $field);
+
+        // Host and API key are site-wide plugin settings; the per-instance copies were unused
+        // but ended up in backups and in the settings web service response.
+        foreach (['hostname', 'apikey'] as $name) {
+            $field = new xmldb_field($name);
+            if ($dbman->field_exists($table, $field)) {
+                $dbman->drop_field($table, $field);
+            }
         }
+
+        upgrade_mod_savepoint(true, 2026100800, 'openchat');
+    }
+
+    if ($oldversion < 2026100801) {
+        // The agent toggle was stored under a misspelled name that nothing reads.
+        $value = get_config('mod_openchat', 'enable_agengt_chat');
+        if ($value !== false) {
+            set_config('enable_agent', $value, 'mod_openchat');
+            unset_config('enable_agengt_chat', 'mod_openchat');
+        }
+
+        upgrade_mod_savepoint(true, 2026100801, 'openchat');
+    }
+
+    if ($oldversion < 2026100802) {
+        // The LLM chat now uses Moodle's AI providers instead of its own LLM server settings.
+        foreach (['enable_llm', 'llm_host', 'llm_apikey'] as $name) {
+            unset_config($name, 'mod_openchat');
+        }
+
+        upgrade_mod_savepoint(true, 2026100802, 'openchat');
+    }
+
+    if ($oldversion < 2026100804) {
+        // LLM chats used to name a model of their own Ollama server. They now use the AI provider,
+        // which does not know these names, so fall back to the provider's model.
+        $DB->set_field_select('openchat', 'model', '', $DB->sql_compare_text('chatmodus') . ' = ?', ['llm-chat']);
+
+        upgrade_mod_savepoint(true, 2026100804, 'openchat');
     }
 
     return true;

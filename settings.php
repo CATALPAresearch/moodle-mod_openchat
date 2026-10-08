@@ -25,35 +25,13 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-if ($hassiteconfig) {
-    $settings = new admin_settingpage('mod_openchat', get_string('pluginname', 'mod_openchat'));
-
-    $ADMIN->add('modsettings', $settings);
-
+// Core creates $settings and adds it to the admin tree; only fill it here.
+if ($ADMIN->fulltree) {
     $settings->add(new admin_setting_heading(
         'mod_openchat/llm_section',
         get_string('llmsettings', 'mod_openchat'),
-        get_string('llmsettings_desc', 'mod_openchat')
-    ));
-    $settings->add(new admin_setting_configcheckbox(
-        'mod_openchat/enable_llm',
-        get_string('enable_llm', 'mod_openchat'),
-        get_string('enable_llm_desc', 'mod_openchat'),
-        1
-    ));
-    $settings->add(new admin_setting_configtext(
-        'mod_openchat/llm_host',
-        get_string('llm_host', 'mod_openchat'),
-        get_string('llm_host_desc', 'mod_openchat'),
-        'http://localhost:11434',
-        PARAM_TEXT
-    ));
-    $settings->add(new admin_setting_configtext(
-        'mod_openchat/llm_apikey',
-        get_string('llm_apikey', 'mod_openchat'),
-        get_string('llm_apikey_desc', 'mod_openchat'),
-        '',
-        PARAM_TEXT
+        get_string('llmsettings_desc', 'mod_openchat',
+            (new moodle_url('/admin/settings.php', ['section' => 'aiprovider']))->out())
     ));
 
     $settings->add(new admin_setting_heading(
@@ -72,14 +50,13 @@ if ($hassiteconfig) {
         get_string('rag_webservice_host', 'mod_openchat'),
         get_string('rag_webservice_host_desc', 'mod_openchat'),
         'http://localhost:5000',
-        PARAM_TEXT
+        PARAM_URL
     ));
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new admin_setting_configpasswordunmask(
         'mod_openchat/rag_webservice_apikey',
         get_string('rag_webservice_apikey', 'mod_openchat'),
         get_string('rag_webservice_apikey_desc', 'mod_openchat'),
-        '',
-        PARAM_TEXT
+        ''
     ));
 
 
@@ -89,7 +66,7 @@ if ($hassiteconfig) {
         get_string('agentsettings_desc', 'mod_openchat')
     ));
     $settings->add(new admin_setting_configcheckbox(
-        'mod_openchat/enable_agengt_chat',
+        'mod_openchat/enable_agent',
         get_string('enable_agent_chat', 'mod_openchat'),
         get_string('enable_agent_chat_desc', 'mod_openchat'),
         0
@@ -99,14 +76,13 @@ if ($hassiteconfig) {
         get_string('agent_webservice_host', 'mod_openchat'),
         get_string('agent_webservice_host_desc', 'mod_openchat'),
         'http://localhost:5000',
-        PARAM_TEXT
+        PARAM_URL
     ));
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new admin_setting_configpasswordunmask(
         'mod_openchat/agent_webservice_apikey',
         get_string('agent_webservice_apikey', 'mod_openchat'),
         get_string('agent_webservice_apikey_desc', 'mod_openchat'),
-        '',
-        PARAM_TEXT
+        ''
     ));
 
 }

@@ -24,45 +24,42 @@
 
 namespace mod_openchat\privacy;
 
-
-use core_privacy\local\request\userlist;
-use core_privacy\local\request\approved_contextlist;
-use core_privacy\local\request\approved_userlist;
-use core_privacy\local\request\deletion_criteria;
-use core_privacy\local\request\writer;
-use core_privacy\local\request\helper as request_helper;
 use core_privacy\local\metadata\collection;
-use core_privacy\local\request\transform;
-use tool_dataprivacy\context_instance;
+use core_privacy\local\request\writer;
 
 /**
  * Privacy provider implementation for mod_openchat.
+ *
+ * The plugin has no tables with user data of its own. Chat interactions are recorded as events in the
+ * standard log store (exported and deleted by tool_log) and consent is stored as a user preference.
+ *
  * @package mod_openchat
  */
 class provider implements
-    // This plugin has data.
     \core_privacy\local\metadata\provider,
-
-    // This plugin currently implements the original plugin\provider interface.
-    \core_privacy\local\request\plugin\provider,
-
-    // This plugin is capable of determining which users have data within it.
-    \core_privacy\local\request\core_userlist_provider,
-
-    // This plugin has some sitewide user preferences to export.
     \core_privacy\local\request\user_preference_provider {
 
-
-
-    use subcontext_info;
+    /** @var string Name of the user preference holding the informed consent decision. */
+    const CONSENT_PREFERENCE = 'mod_openchat_accepted-informed-consent';
 
     /**
      * Returns metadata about this plugin.
+     *
+     * @param collection $collection
+     * @return collection
      */
     public static function get_metadata(collection $collection): collection {
-        $collection->add_external_location_link('llm_request', [
-            'chatrequest' => 'privacy:metadata:llm_request:chatrequest',
-        ], 'privacy:metadata:llm_request');
+        // The LLM chat sends the prompt through Moodle's AI subsystem, which keeps its own records.
+        $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:core_ai');
+
+        $collection->add_external_location_link('rag_webservice', [
+            'prompt' => 'privacy:metadata:rag_webservice:prompt',
+        ], 'privacy:metadata:rag_webservice');
+
+        $collection->add_external_location_link('srl_agent', [
+            'userid' => 'privacy:metadata:srl_agent:userid',
+            'message' => 'privacy:metadata:srl_agent:message',
+        ], 'privacy:metadata:srl_agent');
 
         $collection->add_database_table(
             'logstore_standard_log',
@@ -76,106 +73,26 @@ class provider implements
         );
 
         $collection->add_user_preference(
-            'accepted-informed-consent',
-            'privacy:metadata:preference:accepted-informed-consent'
+            self::CONSENT_PREFERENCE,
+            'privacy:metadata:accepted-informed-consent'
         );
 
         return $collection;
     }
 
     /**
-     * Returns contexts containing user information.
-     */
-    public static function get_contexts_for_userid(int $userid): contextlist {
-        $contextlist = new contextlist();
-        $params = [
-            'modname'       => 'forum',
-            'contextlevel'  => CONTEXT_MODULE,
-            'userid'        => $userid,
-        ];
-
-        // Discussion creators.
-        $sql = "SELECT c.id
-                  FROM {context} c
-                  JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
-                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
-                  JOIN {openpage} f ON f.id = cm.instance
-                  JOIN {logstore_standard_log} d ON d.contextinstanceid = f.id
-                 WHERE d.userid = :userid
-        ";
-        $contextlist->add_from_sql($sql, $params);
-
-        return $contextlist;
-    }
-
-    /**
-     * Export user data for the approved contexts.
-     */
-    public static function export_user_data(approved_contextlist $contextlist): void {
-        // Implement export logic if you store user data.
-    }
-
-    /**
-     * Something.
+     * Export the user's informed consent preference.
+     *
+     * @param int $userid
      */
     public static function export_user_preferences(int $userid) {
-        $preference = get_user_preference('accepted-informed-consent', null, $userid);
-        if (null !== $preference) {
-            switch ($preference) {
-                case 0:
-                    $preferencedescription = get_string('accepted-informed-consent', 'mod_openchat');
-                    break;
-                case 1:
-                default:
-                    $preferencedescription = get_string('withdraw-informed-consent', 'mod_openchat');
-                    break;
-            }
-            writer::export_user_preference('mod_openchat', 'accepted-informed-consent', $preference, $preferencedescription);
-        }
-    }
-
-    /**
-     * Delete all user data in the context.
-     */
-    public static function delete_data_for_all_users_in_context(\context $context): void {
-        // Implement deletion logic if you store user data.
-    }
-
-    /**
-     * Delete data for a specific user.
-     */
-    public static function delete_data_for_user(approved_contextlist $contextlist): void {
-        // Implement deletion logic for this specific user.
-    }
-
-    /**
-     * Get users associated with a context.
-     */
-    public static function get_users_in_context(userlist $userlist): void {
-        $context = $userlist->get_context();
-
-        if (!is_a($context, \context_module::class)) {
+        $preference = get_user_preferences(self::CONSENT_PREFERENCE, null, $userid);
+        if (null === $preference) {
             return;
         }
-
-        $params = [
-            'instanceid'    => $context->instanceid,
-            'modulename'    => 'openchat',
-        ];
-
-        // Discussion authors.
-        $sql = "SELECT d.userid
-                  FROM {course_modules} cm
-                  JOIN {modules} m ON m.id = cm.module AND m.name = :modulename
-                  JOIN {openchat} f ON f.id = cm.instance
-                 WHERE cm.id = :instanceid";
-        $userlist->add_from_sql('userid', $sql, $params);
-    }
-
-    /**
-     * Delete data for users in approved context.
-     */
-    public static function delete_data_for_users(approved_userlist $userlist): void {
-        // Bulk delete user data if applicable.
+        $description = $preference === 'yes'
+            ? get_string('accepted-informed-consent', 'mod_openchat')
+            : get_string('withdraw-informed-consent', 'mod_openchat');
+        writer::export_user_preference('mod_openchat', self::CONSENT_PREFERENCE, $preference, $description);
     }
 }

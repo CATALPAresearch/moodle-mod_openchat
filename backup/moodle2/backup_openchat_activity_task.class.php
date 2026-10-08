@@ -57,11 +57,11 @@ class backup_openchat_activity_task extends backup_activity_task {
 
         // Link to the list of openchats.
         $search = "/(".$base."\/mod\/openchat\/index.php\?id\=)([0-9]+)/";
-        $content = preg_replace($search, '$@LONGPAGEINDEX*$2@$', $content);
+        $content = preg_replace($search, '$@OPENCHATINDEX*$2@$', $content);
 
         // Link to openchat view by moduleid.
         $search = "/(".$base."\/mod\/openchat\/view.php\?id\=)([0-9]+)/";
-        $content = preg_replace($search, '$@LONGPAGEVIEWBYID*$2@$', $content);
+        $content = preg_replace($search, '$@OPENCHATVIEWBYID*$2@$', $content);
 
         return $content;
     }

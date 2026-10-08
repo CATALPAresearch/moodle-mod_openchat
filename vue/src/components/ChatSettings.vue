@@ -24,6 +24,7 @@
           <input
             type="radio"
             value="llm-chat"
+            :disabled="!$store.getters.getPluginSettings.llmenabled"
             v-model="chatmodus"
             @change="updateChatModus"
           />
@@ -34,6 +35,7 @@
           <input
             type="radio"
             value="document-chat"
+            :disabled="!$store.getters.getPluginSettings.ragenabled"
             v-model="chatmodus"
             @change="updateChatModus"
           />
@@ -44,6 +46,7 @@
           <input
             type="radio"
             value="agent-chat"
+            :disabled="!$store.getters.getPluginSettings.agentenabled"
             v-model="chatmodus"
             @change="updateChatModus"
           />
@@ -125,7 +128,7 @@
                 type="button"
                 class="btn btn-link delete-icon"
                 @click="removeDocument(doc.id)"
-                :aria-label="'Dokument' + doc.file.name + 'löschen'"
+                :aria-label="'Dokument ' + doc.filename + ' löschen'"
               >
                 <font-awesome-icon icon="trash" aria-hidden="true" />
               </button>
@@ -134,7 +137,7 @@
         </tbody>
       </table>
 
-      <div class="mt-3">
+      <div v-if="$store.getters.canUpload" class="mt-3">
         <RAGupload @document_uploaded="addDocument"></RAGupload>
         <span style="background-color: red" aria-live="assertive">{{
           error_msg
@@ -146,27 +149,34 @@
       </div>
     </div>
     <hr />
-    <!-- Standard settings for all chat modi -->
-    <div class="form-group">
+    <!-- Model: chosen from the AI provider (LLM chat) or the RAG service (document chat). -->
+    <div v-if="chatmodus == 'document-chat' || chatmodus == 'llm-chat'" class="form-group">
       <h4>Verwendetes Sprachmodel</h4>
-      <label for="llmSelect" class="form-label"
-        >Wählen Sie ein Sprachmodell aus:</label
-      >
-      <select
-        id="llmSelect"
-        class="form-control w50"
-        v-model="model"
-        @change="updateModel"
-      >
-        <option disabled value="">-- Bitte wählen --</option>
-        <option
-          v-for="(m, index) in $store.getters.getLLMModelList"
-          :key="m"
-          :value="m"
+      <p v-if="chatmodus == 'llm-chat' && llmModelInfo && !llmModelInfo.canselect">
+        Das Modell wird in der KI-Provider-Instanz „{{ llmModelInfo.provider }}“ festgelegt
+        <span v-if="llmModelInfo.defaultmodel">({{ llmModelInfo.defaultmodel }})</span>.
+      </p>
+      <template v-else>
+        <label for="llmSelect" class="form-label"
+          >Wählen Sie ein Sprachmodell aus:</label
         >
-          {{ m }}
-        </option>
-      </select>
+        <select
+          id="llmSelect"
+          class="form-control w50"
+          v-model="model"
+          @change="updateModel"
+        >
+          <option v-if="chatmodus == 'llm-chat'" value="">{{ providerDefaultLabel }}</option>
+          <option v-else disabled value="">-- Bitte wählen --</option>
+          <option
+            v-for="m in $store.getters.getLLMModelList"
+            :key="m"
+            :value="m"
+          >
+            {{ m }}
+          </option>
+        </select>
+      </template>
     </div>
   </div>
 </template>
@@ -189,6 +199,7 @@ export default {
 
   data() {
     return {
+      error_msg: "",
       value: [],
       options: [
         {
@@ -217,57 +228,47 @@ export default {
 
   methods: {
     async loadDocuments() {
-      const response = await Communication.webservice("document_list", {
+      const docs = await Communication.webservice("document_list", {
         cmid: this.$store.getters.getCMID,
       });
-      console.log("start document_list");
-      const docs = await response;
-      console.log("loaded_docs: ", docs);
-      for (var i = 0; i < docs.length; i++) {
-        console.log(docs[i]);
+      this.documents.splice(0, this.documents.length);
+      for (const doc of docs) {
         this.documents.push({
-          id: Math.floor(Math.random() * 10000),
-          file: "",
-          filename: docs[i].filename,
-          url: docs[i].url,
-          activity_type: "pdf", //response.activity_type,
-          activity_id: "?", // FixMe: response.activity_id,
-          document_index: "?", //FixMe: response.document_index, // needed? FixMe
+          id: doc.id,
+          filename: doc.filename,
+          url: doc.url,
+          activity_type: "pdf",
           selected: "selected",
         });
       }
     },
 
     addDocument: function (response) {
-      console.log("handle adddocument", response);
       if (response.error) {
         this.error_msg = response.msg;
         return;
       }
-      this.document_index = response.document_index;
-      this.documents.push({
-        id: Math.floor(Math.random() * 10000),
-        file: response.file,
-        filename: response.file.name,
-        url: "",
-        activity_type: response.activity_type,
-        activity_id: response.activity_id,
-        document_index: response.document_index, // FixMe: needed?
-        selected: "selected",
-      });
+      this.error_msg = "";
+      this.loadDocuments();
     },
-    removeDocument: function (document_id) {
-      let _this = this;
-      let doc = this.documents.filter((doc) => doc.id == document_id);
-      console.log("doccc ", doc[0]);
-      Communication.webservice("document_delete", {
-        cmid: _this.$store.getters.getCMID,
-        filename: doc[0].filename,
-      });
-      this.documents = this.documents.filter((doc) => doc.id !== document_id);
+    removeDocument: async function (document_id) {
+      try {
+        await Communication.webservice("document_delete", {
+          cmid: this.$store.getters.getCMID,
+          id: document_id,
+        });
+        this.loadDocuments();
+      } catch (error) {
+        this.error_msg = error.message;
+      }
     },
-    updateChatModus: function () {
+    updateChatModus: async function () {
       this.$store.commit("setChatModus", this.chatmodus);
+      // Each mode has its own models; keep the model only if the new mode offers it.
+      await this.$store.dispatch("loadModelNames");
+      if (this.model && !this.$store.getters.getLLMModelList.includes(this.model)) {
+        this.$store.commit("setModel", "");
+      }
       this.$store.dispatch("updatePluginSettings");
       this.$router.push(this.chatmodus);
     },
@@ -283,27 +284,16 @@ export default {
       this.$store.commit("setPromptTemplate", this.prompt);
       this.$store.dispatch("updatePluginSettings");
     },
-    fetchUploadedFiles: async function (cmid) {
-      const response = await fetch(
-        M.cfg.wwwroot + "/lib/ajax/service.php?sesskey=" + M.cfg.sesskey,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify([
-            {
-              methodname: "mod_openchat_list_files",
-              args: { cmid },
-            },
-          ]),
-        }
-      );
-
-      const result = await response.json();
-      return result[0].data || [];
-    },
   },
 
   computed: {
+    llmModelInfo() {
+      return this.$store.getters.getLLMModelInfo;
+    },
+    providerDefaultLabel() {
+      const info = this.llmModelInfo;
+      return "Standard des KI-Providers" + (info && info.defaultmodel ? " (" + info.defaultmodel + ")" : "");
+    },
     chatmodus: {
       get() {
         return this.$store.state.pluginSettings.chatmodus;

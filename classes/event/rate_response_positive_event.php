@@ -33,9 +33,9 @@ class rate_response_positive_event extends \core\event\base {
      * Something.
      */
     protected function init() {
-        $this->data['crud'] = 'w';
+        $this->data['crud'] = 'c';
         $this->data['edulevel'] = self::LEVEL_PARTICIPATING;
-        $this->data['objecttable'] = 'none';
+        $this->data['objecttable'] = 'openchat';
         $this->data['action'] = 'rate_response_positive';
     }
 
@@ -50,12 +50,9 @@ class rate_response_positive_event extends \core\event\base {
      * Something.
      */
     public function get_description() {
-        $other = $this->data['other'] ?? [];
-        $courseid = $other['courseid'] ?? 'unknown';
-
         return "The user with id '{$this->userid}' rated a response from a LLM or RAG/LLM positively" .
             " in the 'openchat activity' with course module id " .
-            "'{$this->contextinstanceid}' in course '{$courseid}'.";
+            "'{$this->contextinstanceid}' in course '{$this->courseid}'.";
     }
 
 

@@ -68,8 +68,8 @@ class restore_openchat_activity_task extends restore_activity_task {
     public static function define_decode_rules() {
         $rules = [];
 
-        $rules[] = new restore_decode_rule('LONGPAGEVIEWBYID', '/mod/openchat/view.php?id=$1', 'course_module');
-        $rules[] = new restore_decode_rule('LONGPAGEINDEX', '/mod/openchat/index.php?id=$1', 'course');
+        $rules[] = new restore_decode_rule('OPENCHATVIEWBYID', '/mod/openchat/view.php?id=$1', 'course_module');
+        $rules[] = new restore_decode_rule('OPENCHATINDEX', '/mod/openchat/index.php?id=$1', 'course');
 
         return $rules;
 

@@ -4,6 +4,7 @@
       <h3 class="d-flex justify-content-betweenx xalign-items-center mb-3">
         <span id="chat-title">LLM-Chat</span>
         <button
+          v-if="$store.getters.canEdit"
           @click="$store.commit('toggleShowSettings', 1)"
           class="btn btn-link settings-icon-button"
           aria-controls="settings-panel"
@@ -59,7 +60,6 @@ export default Vue.extend({
     },
 
     requestServerChat: async function (message) {
-      console.log(1);
       let _this = this;
       if (this.$store.getters.getChatModus !== "llm-chat") {
         console.error(
@@ -70,99 +70,57 @@ export default Vue.extend({
       }
       if (message == null || message.length == 0) {
         console.error("@LLMChat: Received empty message for LLM request");
+        return;
       }
-      console.log(22);
-      //@ts-ignore
+      // Earlier messages give the model the context of the conversation.
+      const history = this.messages
+        .filter((m) => m.message && !m.isError)
+        .map((m) => ({ author: m.author, message: m.message }));
+
       let new_message = {
         author: "user",
         message: message,
         id: this.getNextMessageId(),
       };
       this.messages.push(new_message);
-      console.log(3);
       Communication.webservice("triggerEvent", {
         cmid: _this.$store.getters.getCMID,
         action: "llm_request",
         value: JSON.stringify(new_message),
       });
-      console.log(4);
-      //@ts-ignore
-      let message_pos = this.messages.push({
+
+      let response_message = {
         author: "bot",
         message: "",
         id: this.getNextMessageId(),
-      });
-      //let message_pos = this.messages.length;
+        isLoading: true,
+      };
+      this.messages.push(response_message);
 
-      let postData = new FormData();
-      postData.append("model", this.pluginSettings.model);
-      postData.append("hostname", this.pluginSettings.llmhostname);
-      postData.append("prompt", message);
-      //postData.append('coursemoduleid', this.courseModuleID);
-      //postData.append('pageinstanceid', this.pageInstanceId);
-      console.log("postadata", postData);
-      const base = new URL(M.cfg.wwwroot + "/");
-      const url = new URL("./mod/openchat/llm_stream.php", base);
-
-      const response = await fetch(url, {
-        method: "POST",
-        body: postData,
-      });
-
-      /*
-      // Future work: connect to External API. Currently streaming and no-cache is nt supported by the External API.
-      const res = await Communication.webservice("llm_request", {
-          model: this.pluginSettings.model,
-          hostname: this.pluginSettings.model,
+      try {
+        const response = await Communication.webservice("llm_request", {
+          cmid: _this.$store.getters.getCMID,
           prompt: message,
-      });
-      const response = await res;
-      */
-
-      if (!response.body) {
-        console.error("No response body (stream unsupported)");
-        return;
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder("utf-8");
-
-      let completeText = "";
-      console.log("before loop", response);
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-
-        // Ollama returns JSON per line
-        const lines = chunk.split("\n").filter((line) => line.trim() !== "");
-        for (const line of lines) {
-          try {
-            const parsed = JSON.parse(line);
-            if (parsed.done) break;
-            const content = parsed.response;
-            completeText += content;
-
-            // Optionally update a live DOM element
-            console.log("Chunk:", content);
-            //@ts-ignore
-            _this.messages[message_pos - 1].message =
-              _this.messages[message_pos - 1].message + content;
-
-            //document.getElementById('output').textContent = completeText;
-          } catch (e) {
-            console.warn("Failed to parse chunk", line, e);
-          }
+          history: JSON.stringify(history),
+        });
+        response_message.message = response.content;
+        Communication.webservice("triggerEvent", {
+          cmid: _this.$store.getters.getCMID,
+          action: "llm_response",
+          value: JSON.stringify(response_message),
+        });
+      } catch (error) {
+        console.error("@LLMChat: LLM request failed", error);
+        response_message.isError = true;
+        response_message.message = error.message || "Error: Unable to get a response.";
+        if (error.errorcode === "aipolicynotaccepted") {
+          // Moodle only shows its AI policy inside its own placements, so link to our policy page.
+          const url = M.cfg.wwwroot + "/mod/openchat/ai_policy.php?cmid=" + _this.$store.getters.getCMID;
+          response_message.message += " [" + url + "](" + url + ")";
         }
+      } finally {
+        response_message.isLoading = false;
       }
-      Communication.webservice("triggerEvent", {
-        cmid: _this.$store.getters.getCMID,
-        action: "llm_response",
-        value: JSON.stringify(_this.messages[message_pos - 1]),
-      });
-
-      console.log("Final response:", completeText);
-      //this.messages[message_pos - 1].message = completeText;
     },
   },
   computed: {

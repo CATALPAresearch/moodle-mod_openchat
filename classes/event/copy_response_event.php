@@ -35,7 +35,7 @@ class copy_response_event extends \core\event\base {
     protected function init() {
         $this->data['crud'] = 'r';
         $this->data['edulevel'] = self::LEVEL_PARTICIPATING;
-        $this->data['objecttable'] = 'none';
+        $this->data['objecttable'] = 'openchat';
         $this->data['action'] = 'copy_response';
     }
 
@@ -50,12 +50,9 @@ class copy_response_event extends \core\event\base {
      * Something.
      */
     public function get_description() {
-        $other = $this->data['other'] ?? [];
-        $courseid = $other['courseid'] ?? 'unknown';
-
         return "The user with id '{$this->userid}' copied a response from a LLM or RAG/LLM" .
             " in the 'openchat activity' with course module id " .
-            "'{$this->contextinstanceid}' in course '{$courseid}'.";
+            "'{$this->contextinstanceid}' in course '{$this->courseid}'.";
     }
 
 

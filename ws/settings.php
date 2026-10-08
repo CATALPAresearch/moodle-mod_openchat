@@ -53,29 +53,28 @@ class mod_openchat_settings extends external_api {
         try {
             // Get user settings of the local instance of the plugin.
             $cm = get_coursemodule_from_id('openchat', $cmid, 0, false, MUST_EXIST);
+            $context = context_module::instance($cm->id);
+            self::validate_context($context);
             $openchat = $DB->get_record('openchat', ['id' => $cm->instance], '*', MUST_EXIST);
             $course = $openchat->course;
             $permission = new mod_openchat\permission\course($USER->id, $course);
             if ($permission->isEnrolled() === false && $permission->isAnyKindOfModerator() === false) {
                 return ['success' => false, 'data' => get_string('nopermission', 'mod_openchat')];
             }
-            // Get selected global settings of the plugin. API keys will not be transfered to the client for security reasons
+            // Which chat modes are available on this site. Hosts and keys stay on the server.
+            $aimanager = \core\di::get(\core_ai\manager::class);
             $admin_settings = [
                 'llm' => [
-                    'llmenabled' => get_config('mod_openchat', 'enable_llm'),
-                    'llmhostname' => get_config('mod_openchat', 'llm_host'),
-                    //'llmapiKey' => get_config('mod_openchat', 'llm_apikey'),
+                    'llmenabled' => $aimanager->is_action_available(\core_ai\aiactions\generate_text::class),
                 ],
                 'rag' => [
-                    'ragenabled' => get_config('mod_openchat', 'enable_rag'),
-                    'raghostname' => get_config('mod_openchat', 'rag_webservice_host'),
-                    //'RAGapiKey' => get_config('mod_openchat', 'rag_webservice_apikey'),
+                    'ragenabled' => (bool) get_config('mod_openchat', 'enable_rag'),
                 ],
                 'agent' => [
-                    'agentenabled' => get_config('mod_openchat', 'enable_agent'),
-                    'agenthostname' => get_config('mod_openchat', 'agent_webservice_host'),
-                    //'agentapiKey' => get_config('mod_openchat', 'agent_webservice_apikey'),
+                    'agentenabled' => (bool) get_config('mod_openchat', 'enable_agent'),
                 ],
+                'canedit' => has_capability('mod/openchat:edit', $context),
+                'canupload' => has_capability('mod/openchat:upload', $context),
             ];
             // Combine and return all settings.
             $openchat_data = (array) $openchat;
@@ -85,6 +84,7 @@ class mod_openchat_settings extends external_api {
                 'data' => json_encode($all_settings)
             ];
         } catch (Exception $ex) {
+            debugging('mod_openchat load_settings failed: ' . $ex->getMessage() . ' ' . ($ex->debuginfo ?? ''), DEBUG_DEVELOPER);
             return ['success' => false, 'data' => get_string('unknown_error', 'mod_openchat')];
         }
     }
@@ -129,7 +129,10 @@ class mod_openchat_settings extends external_api {
         try {
             $settings = json_decode($settings, true);
             $cm = get_coursemodule_from_id('openchat', $cmid, 0, false, MUST_EXIST);
-            $params = []; 
+            $context = context_module::instance($cm->id);
+            self::validate_context($context);
+            require_capability('mod/openchat:edit', $context);
+            $params = [];
             $params['id'] = $cm->instance;
             // We cannot just send all settings back to database because some settings are derived from the plugin settings and not from the plugin instance settings.
             //$params['name'] = $settings['name'];
@@ -142,6 +145,7 @@ class mod_openchat_settings extends external_api {
 
             return ['success' => true];
         } catch (Exception $ex) {
+            debugging('mod_openchat update_settings failed: ' . $ex->getMessage() . ' ' . ($ex->debuginfo ?? ''), DEBUG_DEVELOPER);
             return ['success' => false];
         }
     }

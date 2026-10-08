@@ -18,6 +18,8 @@ export const store = new Vuex.Store({
     showSettings: false,
     strings: {},
     llmModelList: [],
+    // Provider of the LLM chat: {provider, defaultmodel, canselect}.
+    llmModelInfo: null,
 
     // user context
     user: {
@@ -29,17 +31,15 @@ export const store = new Vuex.Store({
     // plugin context
     pluginSettings: {
       intro: null,
-      hostname: null,
       model: null,
       prompttemplate: null,
       chatmodus: null,
-      //
-      llmhostname: null,
+      // Availability of the chat modes on this site and the user's rights.
       llmenabled: null,
-      raghostname: null,
       ragenabled: null,
-      agenthostname: null,
       agentenabled: null,
+      canedit: false,
+      canupload: false,
     },
   },
   mutations: {
@@ -67,15 +67,15 @@ export const store = new Vuex.Store({
       state.pluginSettings.chatmodus = settings.chatmodus;
 
       // Set global openchat settings
-      state.pluginSettings.hostname = settings.llm.llmhostname;
-      state.pluginSettings.llmhostname = settings.llm.llmhostname;
       state.pluginSettings.llmenabled = settings.llm.llmenabled;
-      state.pluginSettings.raghostname = settings.rag.raghostname;
-      state.pluginSettings.ragenabled = settings.llm.ragenabled;
-      state.pluginSettings.agenthostname = settings.rag.agenthostname;
-      state.pluginSettings.agentenabled = settings.llm.agentenabled;
-      
-      this.dispatch("loadModelNames");
+      state.pluginSettings.ragenabled = settings.rag.ragenabled;
+      state.pluginSettings.agentenabled = settings.agent.agentenabled;
+      state.pluginSettings.canedit = settings.canedit;
+      state.pluginSettings.canupload = settings.canupload;
+
+      if (settings.canedit) {
+        this.dispatch("loadModelNames");
+      }
       //console.log('storr', state.getters.pluginSettings.model)
     },
     setIntro(state, intro) {
@@ -86,6 +86,9 @@ export const store = new Vuex.Store({
     },
     setLLMModelList(state, list) {
       state.llmModelList = list
+    },
+    setLLMModelInfo(state, info) {
+      state.llmModelInfo = info;
     },
     setModel(state, name) {
       state.pluginSettings.model = name;
@@ -129,14 +132,17 @@ export const store = new Vuex.Store({
     getPluginSettings: function (state) {
       return state.pluginSettings;
     },
-    getHostname: function (state) {
-      return state.pluginSettings.llmhostname;
+    canEdit: function (state) {
+      return state.pluginSettings.canedit;
     },
-    getRAGWebserviceHost: function (state) {
-      return state.pluginSettings.raghostname
+    canUpload: function (state) {
+      return state.pluginSettings.canupload;
     },
     getLLMModelList(state) {
       return state.llmModelList;
+    },
+    getLLMModelInfo(state) {
+      return state.llmModelInfo;
     },
     getModel: function (state) {
       return state.pluginSettings.model;
@@ -271,68 +277,23 @@ export const store = new Vuex.Store({
       }
     },
     loadModelNames: async function (context) {
-      const base = new URL(context.getters.getPluginSettings.hostname);
-      const url = new URL('./api/tags', base);
-      console.log('setLLMModelList', url)
-      const response = await fetch(url.href); // or your base_url
-      const data = await response.json();
-      console.log('Availab. models', data.models)
-      let models = data.models.map(m => m.name);
-      context.commit('setLLMModelList', models);
+      // Models of the active chat mode: the AI provider for the LLM chat, the RAG service for the document chat.
+      const modus = context.getters.getChatModus;
+      const cmid = context.getters.getCMID;
+      context.commit('setLLMModelList', []);
+      context.commit('setLLMModelInfo', null);
+      try {
+        if (modus === 'llm-chat') {
+          const info = await communication.webservice("llm_models", { cmid: cmid });
+          context.commit('setLLMModelInfo', info);
+          context.commit('setLLMModelList', info.models);
+        } else if (modus === 'document-chat' && context.getters.getPluginSettings.ragenabled) {
+          context.commit('setLLMModelList', await communication.webservice("rag_models", { cmid: cmid }));
+        }
+      } catch (error) {
+        console.error("@store: Failed to load the model list.", error);
+      }
     },
-    loadRAGDocuments: async function (context) {
-      // Loads documents already indexed for RAG
-      const sc = context.getters.getSystemContext;
-      const payload = {
-        system: sc.systemName,
-        course_id: sc.courseID
-      };
-      const base = new URL(this.getters.getRAGWebserviceHost);
-      const url = new URL('./documents/documents_by_course', base);
-      let response = await fetch(url.href, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          //Authorization: "Bearer " + apiKey,
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!response.ok) {
-        console.error("Failed to fetch models:", response.statusText);
-        return;
-      }
-      let data = await response.json();
-
-      if (data.success) {
-        console.log('rag do', data.documents)
-        context.commit('setDocuments', data.documents);
-      }
-
-    },
-    /*
-    loadRAGModelNames: async function(context) {
-      let path = "llm/models/list";
-      let response = await fetch(this.getters.getRAGWebserviceHost + path, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          //Authorization: "Bearer " + apiKey,
-        },
-      });
-
-      if (!response.ok) {
-        console.error("Failed to fetch models:", response.statusText);
-        return;
-      }
-  
-      let data = await response.json();
-
-      if (data.success) {
-        context.commit('setLLMModelList', data.data);
-      }
-
-    },*/
   },
   modules: {},
 });

@@ -3,7 +3,7 @@
         <div class="chat-header mb-3 w100">
             <h3 class="d-flex justify-content-betweenx xalign-items-center mb-3">
                 <span id="chat-title">Agent-Chat</span>
-                <button @click="$store.commit('toggleShowSettings', 1)" class="btn btn-link settings-icon-button"
+                <button v-if="$store.getters.canEdit" @click="$store.commit('toggleShowSettings', 1)" class="btn btn-link settings-icon-button"
                     aria-controls="settings-panel" :aria-expanded="$store.getters.showSettings.toString()"
                     aria-label="Einstellungen öffnen oder schließen" title="Einstellungen" style="margin-top:0px;">
                     <font-awesome-icon class="settings-icon" icon="cog" aria-hidden="true" />
@@ -15,17 +15,18 @@
             <ChatSettings v-if="$store.getters.showSettings" :documents="[]" />
         </div>
 
-        <button v-if="!chatStarted" @click="startChat" class="btn btn-primary start-btn">
+        <button v-if="!chatStarted && !is_loading" @click="startChat" class="btn btn-primary start-btn">
             Start Chat
         </button>
-        <ChatUI :messages="messages" @requestChatResponse="requestAgentChat" aria-labelledby="chat-title" />
+        <ChatUI v-if="chatStarted || messages.length > 0" :messages="messages" @requestChatResponse="requestAgentChat" aria-labelledby="chat-title" />
+        <div v-if="complete" class="alert alert-info" role="status">
+            Das Interview ist abgeschlossen. / The interview is complete.
+        </div>
     </div>
 </template>
 
 <script lang="ts">
-import axios from "axios";
 import Vue from "vue";
-//import { mapGetters } from 'vuex'
 import ChatSettings from "./ChatSettings.vue";
 import ChatUI from "./ChatUI.vue";
 import Communication from "../classes/communication";
@@ -41,12 +42,14 @@ export default Vue.extend({
         return {
             messages: [],
             messageId: 0,
-            error_msg: '',
-            is_loading: false,
-            host: 'http://localhost:5000',
+            is_loading: true,
             chatStarted: false,
-            userInput: "",
+            complete: false,
         };
+    },
+
+    mounted: function () {
+        this.restoreConversation();
     },
 
     methods: {
@@ -55,68 +58,71 @@ export default Vue.extend({
             return this.messageId;
         },
 
-        startChat: async function () {
-            console.log('Started Chat');
-            let _this = this;
-            // curl -X POST http://localhost:5000/startConversation -H "Content-Type: application/json" -d '{ "language": "en", "client": "discord", "userid": "none"}'
-            await axios.post(
-                this.host + "/startConversation",
-                { language: "en", client: "discord", userid: this.$store.getters.getUser }
-            ).then(response => {
-                _this.is_loading = false;
-                console.log('/startConversation: ', response);
-                _this.messages.push({
-                    message: response.data || "Chat started!",
-                    author: 'bot',
-                    id: _this.getNextMessageId()
+        // The SRL agent keeps the interview, so a returning user continues where they left off.
+        restoreConversation: async function () {
+            try {
+                const history = await Communication.webservice("agent_history", {
+                    cmid: this.$store.getters.getCMID,
                 });
-                _this.chatStarted = true;
-            }).catch(error => {
-                _this.is_loading = false;
-                console.error("Error starting chat:", error);
-            });
+                for (const m of history.messages) {
+                    this.messages.push({ author: m.author, message: m.message, id: this.getNextMessageId() });
+                }
+                this.chatStarted = this.messages.length > 0;
+            } catch (error) {
+                console.error("@AgentChat: could not restore the conversation", error);
+            }
+            this.is_loading = false;
         },
 
+        startChat: async function () {
+            this.is_loading = true;
+            const response_message = { author: "bot", message: "", id: this.getNextMessageId() };
+            this.messages.push(response_message);
+            try {
+                const response = await Communication.webservice("agent_start", {
+                    cmid: this.$store.getters.getCMID,
+                });
+                response_message.message = response.message;
+                this.complete = response.complete;
+                this.chatStarted = true;
+            } catch (error) {
+                console.error("@AgentChat: could not start the conversation", error);
+                response_message.message = error.message || "Error: Unable to start the conversation.";
+            }
+            this.is_loading = false;
+        },
 
         requestAgentChat: async function (message) {
-            if (this.$store.getters.getChatModus !== 'agent-chat') {
+            if (this.$store.getters.getChatModus !== 'agent-chat' || this.complete) {
                 return;
             }
 
-            this.is_loading = true;
-
-            //@ts-ignore
-            let new_message = { author: "user", message: message, id: this.getNextMessageId() };
+            const new_message = { author: "user", message: message, id: this.getNextMessageId() };
             this.messages.push(new_message);
             Communication.webservice("triggerEvent", {
                 cmid: this.$store.getters.getCMID,
                 action: "agent_request",
                 value: JSON.stringify(new_message),
             });
-            
-            // TODO: let admin define the url of the agent webservice
-            //const base = new URL(this.$store.getters.getRAGWebserviceHost);
 
-            await axios.post(
-                this.host + "/reply", {
-                message: message,
-                client: "discord",
-                userid: this.$store.getters.getUser,
-            }).then(response => {
-                this.is_loading = false;
-                console.log('/reply: ', response);
-                new_message = { author: "bot", message: response.data, id: this.getNextMessageId() };
-                this.messages.push(new_message);
-                this.wait_video_generation = false
-            }).catch(error => {
-                this.is_loading = false;
-                console.error("Error sending message:", error);
-                this.messages.push({
-                    message: "Error: Unable to get a response.",
-                    author: "bot",
-                    id: this.getNextMessageId()
+            const response_message = { author: "bot", message: "", id: this.getNextMessageId() };
+            this.messages.push(response_message);
+            try {
+                const response = await Communication.webservice("agent_reply", {
+                    cmid: this.$store.getters.getCMID,
+                    message: message,
                 });
-            });
+                response_message.message = response.message;
+                this.complete = response.complete;
+                Communication.webservice("triggerEvent", {
+                    cmid: this.$store.getters.getCMID,
+                    action: "agent_response",
+                    value: JSON.stringify(response_message),
+                });
+            } catch (error) {
+                console.error("@AgentChat: sending the message failed", error);
+                response_message.message = error.message || "Error: Unable to get a response.";
+            }
         },
     },
 });

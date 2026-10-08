@@ -45,13 +45,6 @@ if ($p) {
 }
 
 
-// Set up page info.
-$PAGE->set_url('/mod/openchat/view.php', ['id' => $coursemodule->id]);
-$PAGE->set_title(format_string($instance->name));
-$PAGE->set_heading(format_string($course->fullname));
-$PAGE->set_context($context);
-
-
 $course = $DB->get_record('course', ['id' => $coursemodule->course], '*', MUST_EXIST);
 
 // Setup context and permissions.
@@ -60,13 +53,17 @@ require_course_login($course, true, $coursemodule);
 $context = context_module::instance($coursemodule->id);
 require_capability('mod/openchat:view', $context);
 
+// Set up page info.
+$PAGE->set_url('/mod/openchat/view.php', ['id' => $coursemodule->id]);
+$PAGE->set_title(format_string($instance->name));
+$PAGE->set_heading(format_string($course->fullname));
+$PAGE->set_context($context);
+
 // Determine if the user is an admin/moderator.
 $permission = new \mod_openchat\permission\course($USER->id, $course->id);
 $isadmin = $permission->isAnyKindOfModerator(true);
 
-global $SITE;
-
-// Load JavaScript (AMD, Vue) app.
+// Load JavaScript (AMD, Vue) app. Service hosts and keys stay on the server.
 $PAGE->requires->js_call_amd('mod_openchat/app-lazy', 'initOpenChat', [
     'context' => [
         'system_name' => $SITE->shortname,
@@ -74,29 +71,12 @@ $PAGE->requires->js_call_amd('mod_openchat/app-lazy', 'initOpenChat', [
         'course_module_id' => $coursemodule->id,
         'context_id' => $context->id,
         'is_admin' => $isadmin,
-        'page_instance_id' => $page->id, // Use actual instance ID.    
+        'page_instance_id' => $instance->id,
     ],
-    /*'llm' => [
-        'llmenabled' => get_config('mod_openchat', 'enable_llm'),
-        'llmhostname' => get_config('mod_openchat', 'llm_host'),
-        'llmapiKey' => get_config('mod_openchat', 'llm_apikey'),
-    ],
-    'rag' => [
-        'RAGenabled' => get_config('mod_openchat', 'enable_rag'),
-        'RAGhostname' => get_config('mod_openchat', 'rag_webservice_host'),
-        'RAGapiKey' => get_config('mod_openchat', 'rag_webservice_apikey'),
-    ],
-    'agent' => [
-        'agentenabled' => get_config('mod_openchat', 'enable_agent'),
-        'agenthostname' => get_config('mod_openchat', 'agent_webservice_host'),
-        'agentapiKey' => get_config('mod_openchat', 'agent_webservice_apikey'),
-    ],
-    */
 ]);
-
 
 // Output page.
 $PAGE->activityrecord->intro = '';
 echo $OUTPUT->header();
 echo html_writer::div('', 'OpenChatApp', ['id' => 'OpenChatApp']);
-echo $OUTPUT->footer($course);
+echo $OUTPUT->footer();

@@ -8,13 +8,11 @@ import { faCopy, faCog, faThumbsDown, faThumbsUp, faCheck } from '@fortawesome/f
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 
 /**
- * 
- * @param {*} context Includes systemName, courseID, course_module_id, contextid, isAdmin, page_instance_id,
- * @param {*} llm Contains: LLMenabled, LLMhostname, LLMapiKey
- * @param {*} rag Includes RAGenabled, RAGhostname, RAGapiKey, 
- * @param {*} agent Includes agentenabled, agenthostname, agentapiKey
+ * Mounts the chat. All LLM, RAG and agent requests go through Moodle web services.
+ *
+ * @param {*} context Includes system_name, course_id, course_module_id, context_id, is_admin, page_instance_id
  */
-function initOpenChat(context /*, llm, rag, agent*/) {
+function initOpenChat(context) {
   
   store.commit("setPageInstanceId", context.page_instance_id);
   store.commit("setSystemContext", {"systemName": context.system_name, "courseID": context.course_id });
@@ -22,14 +20,11 @@ function initOpenChat(context /*, llm, rag, agent*/) {
   store.commit("setCourseModuleID", context.course_module_id);
   store.commit("setPageInstanceId", context.page_instance_id)
   store.commit("setContextID", context.context_id);
-  //store.commit('setRAGWebserviceHost', rag.RAGhostname)
 
   store.dispatch("loadPluginSettings");
   store.dispatch("loadPreference");
   store.dispatch("loadComponentStrings");
-  
-  //store.dispatch("loadRAGDocuments");
-  
+
 
   library.add(faCopy, faCog, faThumbsDown, faThumbsUp, faCheck);
 

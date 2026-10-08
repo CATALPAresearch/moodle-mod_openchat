@@ -31,7 +31,6 @@
 </template>
 
 <script>
-import axios from "axios";
 import Communication from "../classes/communication";
 
 export default {
@@ -49,89 +48,41 @@ export default {
             this.selectedFile = event.target.files[0];
         },
 
-        // Sends the file directly to the external web service
+        // Sends the file to Moodle, which stores it and adds it to the document index.
         async sendToWebService() {
-            let _this = this;
             if (!this.selectedFile) {
                 alert("Please select a file first.");
                 return;
             }
             this.isProcessing = true;
-            var activity_type = 'pdf';
-            var activity_id = Math.floor(Math.random() * 30000); // FixMe
-            const formData = new FormData();
-            const systemContext = this.$store.getters.getSystemContext
-
-            formData.append("system", systemContext['systemName']);
-            formData.append("course_id", systemContext['courseID']);
-            formData.append("activity_type", activity_type);
-            formData.append("activity_name", this.selectedFile.name);
-            formData.append("activity_id", activity_id);
-            formData.append("file", this.selectedFile);
-
-            const base = new URL(this.$store.getters.getRAGWebserviceHost)
-            const url = new URL("documents/create_index", base);
-            console.log('form upload data', formData, url)
-            await axios.post(
-                url,
-                formData,
-                { headers: { "Content-Type": "multipart/form-data" } }
-            ).then(response => {
-                this.webServiceResponse = {
-                    error: false,
-                    document_index: response.document_index,
-                    file: _this.selectedFile,
-                    activity_id: activity_id,
-                    activity_type: activity_type,
-                };
-                console.log("Web Service Response:", this.webServiceResponse);
-                // send received data to parent component
-                this.$emit("document_uploaded", this.webServiceResponse);
-
-                // send file to Moodle after all preprocessing was sucessful
-                // TODO: try to store the resulting vector data as part of the file meta data
-                this.uploadFileToMoodle(this.selectedFile, formData);
-
-                // reset file upload for the next document
-                this.selectedFile = null;
-                this.isProcessing = false;
-
-            }).catch(error => {
-                console.error("Error sending file to web service:", error);
-                console.log("Error uploading file.");
+            try {
+                const response = await Communication.webservice("document_upload", {
+                    cmid: this.$store.getters.getCMID,
+                    file: await this.readAsBase64(this.selectedFile),
+                    filename: this.selectedFile.name,
+                    mimetype: this.selectedFile.type,
+                });
+                this.webServiceResponse = { error: false, id: response.id, filename: this.selectedFile.name };
+            } catch (error) {
+                console.error("Error uploading document:", error);
                 this.webServiceResponse = {
                     error: true,
-                    msg: 'Bei der Verarbeitung des hochgeladenen Dokuments ist ein Problem aufgetreten',
-                    error_detail: error
-                }
-            });
+                    msg: error.message || 'Bei der Verarbeitung des hochgeladenen Dokuments ist ein Problem aufgetreten',
+                };
+            }
+            this.$emit("document_uploaded", this.webServiceResponse);
+            this.selectedFile = null;
+            this.isProcessing = false;
         },
 
-        async uploadFileToMoodle(file, formData) {
-            let _this = this;
-            const reader = new FileReader();
-            reader.onload = async function () {
-                console.log('start upload .. in the reader')
-                const base64 = reader.result.split(',')[1]; // remove data:... prefix
-                const response = await Communication.webservice("document_upload", {
-                    cmid: _this.$store.getters.getCMID,
-                    file: base64,
-                    filename: file.name,
-                    mimetype: file.type,
-                });
-                console.log('start upload: sent to webservice')
-                const result = await response;
-                console.log('res', result);
-                if (result.success) {
-                    console.log('Upload successful');
-                } else {
-                    console.error(result);
-                    console.log('Upload failed');
-                }
-            };
-            reader.readAsDataURL(file);
-        }
-
+        readAsBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.split(',')[1]); // remove data:... prefix
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(file);
+            });
+        },
     },
 };
 </script>

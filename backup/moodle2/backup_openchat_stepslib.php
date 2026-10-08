@@ -40,8 +40,7 @@ class backup_openchat_activity_structure_step extends backup_activity_structure_
                 'course',
                 'name',
                 'intro',
-                'hostname',
-                'apikey',
+                'introformat',
                 'model',
                 'chatmodus',
                 'prompttemplate',
@@ -56,6 +55,7 @@ class backup_openchat_activity_structure_step extends backup_activity_structure_
 
         // Define file annotations.
         $openchat->annotate_files('mod_openchat', 'intro', null);
+        $openchat->annotate_files('mod_openchat', 'attachment', 'id');
 
         // Return the root element (page), wrapped into standard activity structure.
         return $this->prepare_activity_structure($openchat);

@@ -56,11 +56,14 @@ class mod_openchat_event extends external_api {
             global $USER, $DB;
             $cm = get_coursemodule_from_id('openchat', $cmid, 0, false, MUST_EXIST);
             $openchat = $DB->get_record('openchat', ['id' => $cm->instance], '*', MUST_EXIST);
-            $courseid = $openchat->course;
+            $context = \context_module::instance($cm->id);
+            self::validate_context($context);
+            require_capability('mod/openchat:view', $context);
 
             $payload = [
-                'context' => \context_system::instance(),
-                'courseid' => $courseid,
+                'context' => $context,
+                'objectid' => $openchat->id,
+                'courseid' => $openchat->course,
                 'userid' => $USER->id,
                 'other' => serialize($value),
             ];
@@ -92,6 +95,14 @@ class mod_openchat_event extends external_api {
                     break;
                 case "rate_response_positive":
                     $event = \mod_openchat\event\rate_response_positive_event::create($payload);
+                    $event->trigger();
+                    break;
+                case "agent_request":
+                    $event = \mod_openchat\event\agent_request_event::create($payload);
+                    $event->trigger();
+                    break;
+                case "agent_response":
+                    $event = \mod_openchat\event\agent_response_event::create($payload);
                     $event->trigger();
                     break;
                 case "view_openchat":

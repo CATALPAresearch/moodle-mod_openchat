@@ -55,8 +55,21 @@ function openchat_delete_instance($id) {
 
     global $DB;
 
-    if (!$DB->get_record('openchat', ['id' => $id])) {
+    if (!$openchat = $DB->get_record('openchat', ['id' => $id])) {
         return false;
+    }
+
+    // Remove the documents from the RAG index. Core deletes the files themselves afterwards.
+    $cm = get_coursemodule_from_instance('openchat', $id, $openchat->course, false, IGNORE_MISSING);
+    if ($cm && get_config('mod_openchat', 'enable_rag')) {
+        $context = context_module::instance($cm->id);
+        foreach (\mod_openchat\local\rag_index::get_files($context, (int) $id) as $file) {
+            try {
+                \mod_openchat\local\rag_index::remove((int) $file->get_id(), (int) $openchat->course);
+            } catch (moodle_exception $e) {
+                debugging('Could not remove document from the RAG index: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+        }
     }
 
     $DB->delete_records('openchat', ['id' => $id]);
@@ -81,4 +94,26 @@ function openchat_supports($feature) {
         default:
             return null;
     }
+}
+
+/**
+ * Adds the activity description to the course page when "Display description on course page" is enabled.
+ *
+ * @param stdClass $coursemodule
+ * @return cached_cm_info|false
+ */
+function openchat_get_coursemodule_info($coursemodule) {
+    global $DB;
+
+    $openchat = $DB->get_record('openchat', ['id' => $coursemodule->instance], 'id, name, intro, introformat');
+    if (!$openchat) {
+        return false;
+    }
+
+    $info = new cached_cm_info();
+    $info->name = $openchat->name;
+    if ($coursemodule->showdescription) {
+        $info->content = format_module_intro('openchat', $openchat, $coursemodule->id, false);
+    }
+    return $info;
 }
