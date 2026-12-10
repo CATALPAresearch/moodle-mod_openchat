@@ -24,7 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version = 2026100804;
+$plugin->version = 2026120901;
 $plugin->requires = 2024100700; // Moodle 4.5, first version with the AI subsystem (core_ai).
 $plugin->component = 'mod_openchat';
 $plugin->maturity = MATURITY_ALPHA;

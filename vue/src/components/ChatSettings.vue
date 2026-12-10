@@ -52,6 +52,17 @@
           />
           SRL-Chat als Interview-Agent
         </label>
+        <br />
+        <label :title="$store.getters.getPluginSettings.agentflowenabled ? '' : 'Erst in den Einstellungen der Aktivität einen Flow wählen'">
+          <input
+            type="radio"
+            value="agentflow-chat"
+            :disabled="!$store.getters.getPluginSettings.agentflowenabled"
+            v-model="chatmodus"
+            @change="updateChatModus"
+          />
+          Agenten-Chat (AgentFlow-Flow aus den Einstellungen der Aktivität)
+        </label>
       </fieldset>
     </div>
     <!-- Instructions -->

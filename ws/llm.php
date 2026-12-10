@@ -26,6 +26,8 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . "/externallib.php");
 
+use mod_openchat\local\prompt_modules;
+
 /**
  * LLM chat web service.
  */
@@ -83,7 +85,7 @@ class mod_openchat_llm extends external_api {
         $action = new \core_ai\aiactions\generate_text(
             contextid: $context->id,
             userid: (int) $USER->id,
-            prompttext: self::build_prompt((string) $openchat->prompttemplate, $params['history'], $params['prompt']),
+            prompttext: self::build_prompt(prompt_modules::system_prompt($openchat), $params['history'], $params['prompt']),
         );
         // The model chosen for the activity, if the provider supports choosing one.
         $provider = self::get_selectable_provider();
@@ -101,7 +103,20 @@ class mod_openchat_llm extends external_api {
             throw new moodle_exception('aierror', 'mod_openchat', '', null, $response->get_errormessage());
         }
 
-        return ['content' => $response->get_response_data()['generatedcontent'] ?? ''];
+        $content = (string) ($response->get_response_data()['generatedcontent'] ?? '');
+        $classification = null;
+        if (!empty($openchat->guardrail_helpseeking)) {
+            $classification = prompt_modules::extract_helpseeking($content);
+            if ($classification !== null) {
+                \mod_openchat\event\helpseeking_classified::create([
+                    'objectid' => $openchat->id,
+                    'context' => $context,
+                    'other' => ['classification' => $classification],
+                ])->trigger();
+            }
+        }
+
+        return ['content' => $content, 'helpseeking' => (string) $classification];
     }
 
     /**
@@ -215,6 +230,8 @@ class mod_openchat_llm extends external_api {
     public static function llm_request_returns() {
         return new external_single_structure([
             'content' => new external_value(PARAM_RAW, 'Generated answer'),
+            'helpseeking' => new external_value(PARAM_ALPHA,
+                'instrumental, executive or other if the help-seeking guardrail classified the message, else empty'),
         ]);
     }
 }

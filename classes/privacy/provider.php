@@ -61,6 +61,12 @@ class provider implements
             'message' => 'privacy:metadata:srl_agent:message',
         ], 'privacy:metadata:srl_agent');
 
+        $collection->add_external_location_link('agentflow', [
+            'subjectid' => 'privacy:metadata:agentflow:subjectid',
+            'message' => 'privacy:metadata:agentflow:message',
+            'learnermodel' => 'privacy:metadata:agentflow:learnermodel',
+        ], 'privacy:metadata:agentflow');
+
         $collection->add_database_table(
             'logstore_standard_log',
             [

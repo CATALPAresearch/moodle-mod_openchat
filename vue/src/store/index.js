@@ -38,6 +38,7 @@ export const store = new Vuex.Store({
       llmenabled: null,
       ragenabled: null,
       agentenabled: null,
+      agentflowenabled: null,
       canedit: false,
       canupload: false,
     },
@@ -70,6 +71,7 @@ export const store = new Vuex.Store({
       state.pluginSettings.llmenabled = settings.llm.llmenabled;
       state.pluginSettings.ragenabled = settings.rag.ragenabled;
       state.pluginSettings.agentenabled = settings.agent.agentenabled;
+      state.pluginSettings.agentflowenabled = settings.agentflow ? settings.agentflow.agentflowenabled : false;
       state.pluginSettings.canedit = settings.canedit;
       state.pluginSettings.canupload = settings.canupload;
 

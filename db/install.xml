@@ -14,6 +14,11 @@
                 <FIELD NAME="model" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
                 <FIELD NAME="chatmodus" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
                 <FIELD NAME="prompttemplate" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+                <FIELD NAME="guardrail_helpseeking" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Help-seeking guardrail (JELAI) in front of the prompt"/>
+                <FIELD NAME="socratic" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Socratic dialogue in front of the prompt"/>
+                <FIELD NAME="agentflow_flow" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Id of the AgentFlow flow of the agent chat"/>
+                <FIELD NAME="agentflow_token" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="AgentFlow API token of the teacher; empty: the site token"/>
+                <FIELD NAME="agentflow_config" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: values of the flow's inputs, policy, learner model keys"/>
                 <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
                 <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
             </FIELDS>

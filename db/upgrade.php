@@ -87,5 +87,38 @@ function xmldb_openchat_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026100804, 'openchat');
     }
 
+    if ($oldversion < 2026120900) {
+        // Optional prompt modules: help-seeking guardrail (JELAI) and Socratic dialogue.
+        $table = new xmldb_table('openchat');
+        $fields = [
+            new xmldb_field('guardrail_helpseeking', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'prompttemplate'),
+            new xmldb_field('socratic', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'guardrail_helpseeking'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026120900, 'openchat');
+    }
+
+    if ($oldversion < 2026120901) {
+        // Agent chat with AgentFlow flows (services/agentflow).
+        $table = new xmldb_table('openchat');
+        $fields = [
+            new xmldb_field('agentflow_flow', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'socratic'),
+            new xmldb_field('agentflow_token', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'agentflow_flow'),
+            new xmldb_field('agentflow_config', XMLDB_TYPE_TEXT, null, null, null, null, null, 'agentflow_token'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026120901, 'openchat');
+    }
+
     return true;
 }

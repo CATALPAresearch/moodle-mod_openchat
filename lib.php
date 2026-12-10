@@ -28,6 +28,7 @@
 function openchat_add_instance($data) {
     global $DB;
 
+    openchat_pack_agentflow($data);
     $data->timecreated = time();
     $data->timemodified = time();
 
@@ -42,10 +43,48 @@ function openchat_update_instance($data) {
 
     global $DB;
 
+    openchat_pack_agentflow($data);
     $data->timemodified = time();
     $data->id = $data->instance;
 
     return $DB->update_record('openchat', $data);
+}
+
+/**
+ * Packs the AgentFlow fields of the activity form into agentflow_config (JSON).
+ *
+ * Values are cast to the type the flow's card declares. Choosing a flow switches the activity to
+ * the agent chat with AgentFlow.
+ *
+ * @param stdClass $data Form data; changed in place.
+ */
+function openchat_pack_agentflow(stdClass $data): void {
+    if (!property_exists($data, 'agentflow_flow')) {
+        return; // AgentFlow is not enabled, the form had no such section.
+    }
+    $types = json_decode((string) ($data->agentflow_inputtypes ?? ''), true) ?: [];
+    $inputs = [];
+    foreach ($types as $name => $type) {
+        $field = 'afinput_' . clean_param($name, PARAM_ALPHANUMEXT);
+        if (!property_exists($data, $field)) {
+            continue;
+        }
+        $value = $data->$field;
+        $inputs[$name] = match ($type) {
+            'int' => (int) $value,
+            'float' => (float) $value,
+            'bool' => (bool) $value,
+            default => (string) $value,
+        };
+    }
+    $data->agentflow_config = json_encode([
+        'inputs' => $inputs,
+        'policy' => (string) ($data->agentflow_policy ?? ''),
+        'learner_model' => \mod_openchat\local\agentflow::learner_model_inputs_of_flow($data),
+    ]);
+    if (trim((string) $data->agentflow_flow) !== '') {
+        $data->chatmodus = 'agentflow-chat';
+    }
 }
 
 /**

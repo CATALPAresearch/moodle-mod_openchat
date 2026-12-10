@@ -35,6 +35,30 @@ if ($ADMIN->fulltree) {
     ));
 
     $settings->add(new admin_setting_heading(
+        'mod_openchat/promptmodules_section',
+        get_string('promptmodulessettings', 'mod_openchat'),
+        get_string('promptmodulessettings_desc', 'mod_openchat')
+    ));
+    $settings->add(new admin_setting_configtextarea(
+        'mod_openchat/prompt_helpseeking',
+        get_string('prompt_helpseeking', 'mod_openchat'),
+        get_string('prompt_helpseeking_desc', 'mod_openchat'),
+        \mod_openchat\local\prompt_modules::DEFAULT_HELPSEEKING,
+        PARAM_RAW,
+        80,
+        14
+    ));
+    $settings->add(new admin_setting_configtextarea(
+        'mod_openchat/prompt_socratic',
+        get_string('prompt_socratic', 'mod_openchat'),
+        get_string('prompt_socratic_desc', 'mod_openchat'),
+        \mod_openchat\local\prompt_modules::DEFAULT_SOCRATIC,
+        PARAM_RAW,
+        80,
+        10
+    ));
+
+    $settings->add(new admin_setting_heading(
         'mod_openchat/rag_section',
         get_string('ragsettings', 'mod_openchat'),
         get_string('ragsettings_desc', 'mod_openchat')
@@ -85,4 +109,28 @@ if ($ADMIN->fulltree) {
         ''
     ));
 
+    $settings->add(new admin_setting_heading(
+        'mod_openchat/agentflow_section',
+        get_string('agentflowsettings', 'mod_openchat'),
+        get_string('agentflowsettings_desc', 'mod_openchat')
+    ));
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_openchat/enable_agentflow',
+        get_string('enable_agentflow', 'mod_openchat'),
+        get_string('enable_agentflow_desc', 'mod_openchat'),
+        0
+    ));
+    $settings->add(new admin_setting_configtext(
+        'mod_openchat/agentflow_host',
+        get_string('agentflow_host', 'mod_openchat'),
+        get_string('agentflow_host_desc', 'mod_openchat'),
+        'http://localhost:8083',
+        PARAM_URL
+    ));
+    $settings->add(new admin_setting_configpasswordunmask(
+        'mod_openchat/agentflow_token',
+        get_string('agentflow_token', 'mod_openchat'),
+        get_string('agentflow_token_desc', 'mod_openchat'),
+        ''
+    ));
 }

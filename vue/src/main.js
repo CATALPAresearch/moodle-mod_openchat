@@ -21,7 +21,13 @@ function initOpenChat(context) {
   store.commit("setPageInstanceId", context.page_instance_id)
   store.commit("setContextID", context.context_id);
 
-  store.dispatch("loadPluginSettings");
+  // Open the chat in the mode the activity is set to.
+  store.dispatch("loadPluginSettings").then(() => {
+    const mode = store.getters.getChatModus;
+    if (mode && router.currentRoute.path !== "/" + mode) {
+      router.push("/" + mode).catch(() => {});
+    }
+  });
   store.dispatch("loadPreference");
   store.dispatch("loadComponentStrings");
 

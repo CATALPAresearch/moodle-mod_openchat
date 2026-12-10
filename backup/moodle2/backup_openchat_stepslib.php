@@ -44,6 +44,10 @@ class backup_openchat_activity_structure_step extends backup_activity_structure_
                 'model',
                 'chatmodus',
                 'prompttemplate',
+                'guardrail_helpseeking',
+                'socratic',
+                'agentflow_flow',
+                'agentflow_config',
                 'timecreated',
                 'timemodified',
             ]

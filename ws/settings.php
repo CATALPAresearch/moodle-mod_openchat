@@ -73,11 +73,17 @@ class mod_openchat_settings extends external_api {
                 'agent' => [
                     'agentenabled' => (bool) get_config('mod_openchat', 'enable_agent'),
                 ],
+                'agentflow' => [
+                    'agentflowenabled' => \mod_openchat\local\agentflow::enabled()
+                        && trim((string) $openchat->agentflow_flow) !== '',
+                ],
                 'canedit' => has_capability('mod/openchat:edit', $context),
                 'canupload' => has_capability('mod/openchat:upload', $context),
             ];
             // Combine and return all settings.
             $openchat_data = (array) $openchat;
+            // The AgentFlow token stays on the server.
+            unset($openchat_data['agentflow_token']);
             $all_settings = array_merge($openchat_data, $admin_settings);
             return [
                 'success' => true, 

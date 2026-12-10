@@ -49,6 +49,24 @@ class service_client {
     }
 
     /**
+     * Base URL of the service.
+     *
+     * @return string
+     */
+    public function baseurl(): string {
+        return $this->baseurl;
+    }
+
+    /**
+     * Bearer token, empty if the service needs none.
+     *
+     * @return string
+     */
+    public function token(): string {
+        return $this->token;
+    }
+
+    /**
      * Client for the rag-webservice configured in the plugin settings.
      *
      * @return self
@@ -92,6 +110,17 @@ class service_client {
      */
     public function post_json(string $path, array $body): array {
         return $this->request('POST', $path, [RequestOptions::JSON => $body]);
+    }
+
+    /**
+     * PUT a JSON body.
+     *
+     * @param string $path
+     * @param array $body
+     * @return array Decoded JSON response.
+     */
+    public function put_json(string $path, array $body): array {
+        return $this->request('PUT', $path, [RequestOptions::JSON => $body]);
     }
 
     /**
