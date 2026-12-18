@@ -174,10 +174,15 @@ class agentflow {
             $lines = [];
             foreach ($registry->values($keys) as $key => $value) {
                 $entry = $descriptions[$key] ?? [];
-                $value = ($entry['type'] ?? '') === 'timestamp'
-                    ? ($value ? date('Y-m-d H:i', $value) : 'never') : $value;
-                $unit = in_array($entry['unit'] ?? '', ['', 'count', 's'], true) ? '' : ' ' . $entry['unit'];
-                $lines[] = $key . ': ' . $value . $unit . ' (' . ($entry['description_en'] ?? $key) . ')';
+                if ($value === null) {
+                    $text = 'no data';
+                } else if (($entry['type'] ?? '') === 'timestamp') {
+                    $text = date('Y-m-d H:i', $value);
+                } else {
+                    $unit = in_array($entry['unit'] ?? '', ['', 'count', 's'], true) ? '' : ' ' . $entry['unit'];
+                    $text = $value . $unit;
+                }
+                $lines[] = $key . ': ' . $text . ' (' . ($entry['description_en'] ?? $key) . ')';
             }
             $texts[$input] = implode("\n", $lines);
         }
@@ -185,15 +190,36 @@ class agentflow {
     }
 
     /**
-     * Publishes local_ari's manifest to AgentFlow as the data source ari_learner_model, so flow
-     * authors see its keys in the Studio. Cheap and idempotent; failures only end up in debugging.
+     * Publishes local_ari's learner model card to AgentFlow as the data source ari_learner_model, so
+     * flow authors see its keys, what they mean and how they are computed in the Studio. Called when
+     * an activity is saved, when local_ari is upgraded and from local_ari's learner model page.
+     * Cheap and idempotent; failures only end up in debugging.
+     *
+     * @return bool Whether AgentFlow accepted the card.
      *
      * @param string|null $token
      */
-    public static function publish_learner_model_manifest(?string $token = null): void {
-        if (!class_exists(\local_ari\learner_model\registry::class)) {
-            return;
+    public static function publish_learner_model_manifest(?string $token = null): bool {
+        if (!class_exists(\local_ari\learner_model\registry::class) || !self::enabled()) {
+            return false;
         }
+        $card = self::learner_model_card();
+        try {
+            self::client(null, $token)->put_json('data-sources/' . self::SOURCE_LEARNER_MODEL, $card);
+            set_config('learner_model_card_hash', sha1(json_encode($card)), 'mod_openchat');
+            return true;
+        } catch (\moodle_exception $e) {
+            debugging('Learner model manifest not published: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return false;
+        }
+    }
+
+    /**
+     * The learner model card as AgentFlow stores it: local_ari's manifest in AgentFlow's shape.
+     *
+     * @return array
+     */
+    protected static function learner_model_card(): array {
         $manifest = \local_ari\learner_model\registry::manifest();
         $keys = array_map(fn($k) => [
             'key' => $k['key'],
@@ -201,16 +227,38 @@ class agentflow {
             'unit' => $k['unit'],
             'group' => $k['group'],
             'description' => $k['description_en'],
+            'calculation' => $k['calculation'] ?? null,
+            'range' => $k['range'] ?? null,
+            'caveats' => ($k['caveats'] ?? '') !== '' ? $k['caveats'] : null,
         ], $manifest['keys']);
-        try {
-            self::client(null, $token)->put_json('data-sources/' . self::SOURCE_LEARNER_MODEL, [
-                'title' => 'Moodle learner model (local_ari)',
-                'description' => 'Activity of one person in the course of the chat, computed when the message is sent.',
-                'keys' => $keys,
-            ]);
-        } catch (\moodle_exception $e) {
-            debugging('Learner model manifest not published: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        $card = [
+            'title' => $manifest['title'] ?? 'Moodle learner model (local_ari)',
+            'description' => 'Activity of one person in the course of the chat, computed when the message is sent.',
+            'version' => $manifest['version'] ?? null,
+            'purpose' => $manifest['purpose'] ?? null,
+            'intended_use' => $manifest['intended_use'] ?? null,
+            'limitations' => $manifest['limitations'] ?? null,
+            'keys' => $keys,
+        ];
+        return $card;
+    }
+
+    /**
+     * Publishes the learner model card only when it differs from the one AgentFlow last accepted,
+     * so a changed card (new keys, new texts) reaches the Studio without a plugin upgrade.
+     * Called with every chat message and on local_ari's learner model page; costs one hash otherwise.
+     *
+     * @return bool Whether AgentFlow holds the current card.
+     */
+    public static function publish_learner_model_manifest_if_changed(): bool {
+        if (!class_exists(\local_ari\learner_model\registry::class) || !self::enabled()) {
+            return false;
         }
+        $card = self::learner_model_card();
+        if (get_config('mod_openchat', 'learner_model_card_hash') === sha1(json_encode($card))) {
+            return true;
+        }
+        return self::publish_learner_model_manifest();
     }
 
     /**

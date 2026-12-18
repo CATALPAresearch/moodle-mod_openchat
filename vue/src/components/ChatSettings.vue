@@ -30,6 +30,7 @@
           />
           LLM-Chat (Standard)
         </label>
+        <small v-if="!$store.getters.getPluginSettings.llmenabled" class="d-block text-muted ml-4 mb-1">Nicht verfügbar: In der Website-Administration unter KI → KI-Provider eine Provider-Instanz aktivieren, die Text generieren kann.</small>
         <br />
         <label>
           <input
@@ -41,6 +42,7 @@
           />
           Dokumenten-Chat
         </label>
+        <small v-if="!$store.getters.getPluginSettings.ragenabled" class="d-block text-muted ml-4 mb-1">Nicht verfügbar: In den Plugin-Einstellungen von OpenChat den Dokumenten-Chat (RAG) einschalten.</small>
         <br />
         <label>
           <input
@@ -52,8 +54,9 @@
           />
           SRL-Chat als Interview-Agent
         </label>
+        <small v-if="!$store.getters.getPluginSettings.agentenabled" class="d-block text-muted ml-4 mb-1">Nicht verfügbar: In den Plugin-Einstellungen von OpenChat den Interview-Agenten einschalten.</small>
         <br />
-        <label :title="$store.getters.getPluginSettings.agentflowenabled ? '' : 'Erst in den Einstellungen der Aktivität einen Flow wählen'">
+        <label>
           <input
             type="radio"
             value="agentflow-chat"
@@ -63,6 +66,7 @@
           />
           Agenten-Chat (AgentFlow-Flow aus den Einstellungen der Aktivität)
         </label>
+        <small v-if="!$store.getters.getPluginSettings.agentflowenabled" class="d-block text-muted ml-4 mb-1">Nicht verfügbar: Erst in den Einstellungen der Aktivität einen AgentFlow-Flow wählen.</small>
       </fieldset>
     </div>
     <!-- Instructions -->

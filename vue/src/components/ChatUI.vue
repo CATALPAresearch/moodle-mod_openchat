@@ -22,11 +22,7 @@
             />
             <span class="sr-only">Nachricht wird geladen</span>
           </div>
-          <VueShowdown
-            :markdown="m.message"
-            flavor="github"
-            :options="{ emoji: true }"
-          />
+          <div v-html="renderMarkdown(m.message)"></div>
           <div
             v-if="m.author == 'bot' && m.message != ''"
             class="message-actions"
@@ -103,7 +99,8 @@
 import Vue from "vue";
 import { mapGetters, mapState } from "vuex";
 import Communication from "../classes/communication";
-import { VueShowdown } from "vue-showdown";
+import { marked } from "marked";
+import DOMPurify from "dompurify";
 
 export default Vue.extend({
   name: "ChatUI",
@@ -117,14 +114,15 @@ export default Vue.extend({
       copied: false,
     };
   },
-  components: {
-    VueShowdown: VueShowdown,
-  },
   computed: {
     ...mapState(["strings"]),
   },
   mounted: function () {},
   methods: {
+    // Message text (LLM output included) is untrusted: sanitize the HTML before v-html.
+    renderMarkdown(text) {
+      return DOMPurify.sanitize(marked.parse(text || "", { gfm: true, breaks: true }));
+    },
     ...mapGetters({
       //rag_webservice_host: 'getRAGWebserviceHost',
     }),
